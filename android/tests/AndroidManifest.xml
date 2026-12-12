@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.bodao.mobile.tests">
+    <application android:allowBackup="false" android:label="泊岛设备测试" />
+    <instrumentation android:name="app.bodao.mobile.DeviceSmoke" android:targetPackage="app.bodao.mobile" />
+</manifest>
