@@ -14,11 +14,18 @@
 
 原生 Android 应用位于 [android/](android/)。网页原型位于 [src/](src/)，只读服务由 [server.py](server.py) 提供。两者的数据分别保存在本机。本项目与原站及参考客户端无隶属关系。
 
-预发布版中的 [design.html](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/design.html) 包含 11 个网页交互界面、6 张 Android 10 手机截图、4 张 Android 12L 宽屏截图和各系统的验证记录。下载 [bodao-offline.html](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/bodao-offline.html) 可以在浏览器离线试用。两份 HTML 也包含在 [bodao-source.zip](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/bodao-source.zip) 中。从 Git 克隆后可按下方说明构建和生成这些文件。APK 另行提供，包名为 `app.bodao.mobile`，采用本次构建专用的测试签名。
+| 文件 | 用途 |
+| --- | --- |
+| [Bodao-Android.apk](https://github.com/K-02-b/bodao/raw/refs/tags/v0.1.0-preview.1/downloads/Bodao-Android.apk) | 安装原生测试版，包名为 `app.bodao.mobile` |
+| [design.html](https://github.com/K-02-b/bodao/blob/v0.1.0-preview.1/downloads/design.html) | 查看 11 个网页交互界面、10 张安卓实测截图和各系统验证记录 |
+| [bodao-offline.html](https://github.com/K-02-b/bodao/blob/v0.1.0-preview.1/downloads/bodao-offline.html) | 在浏览器离线试用虚构内容和本机文件功能 |
+| [bodao-source.zip](https://github.com/K-02-b/bodao/raw/refs/tags/v0.1.0-preview.1/downloads/bodao-source.zip) | 源码、构建说明、测试和两份 HTML |
+
+查看 HTML 时，点 GitHub 文件页的下载按钮，保存到本机后用浏览器打开。也可以在预发布页下载 **Assets → Source code (zip)**，解压后打开 [downloads/](https://github.com/K-02-b/bodao/tree/v0.1.0-preview.1/downloads)。该目录仅随预发布标签提供。从 `main` 克隆后可按下方说明自行构建。
 
 ## 先在 Android 10 及以上设备试用
 
-在 [v0.1.0-preview.1](https://github.com/K-02-b/bodao/releases/tag/v0.1.0-preview.1) 中下载 [Bodao-Android.apk](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/Bodao-Android.apk)。可用 `sha256sum Bodao-Android.apk` 和同一版本的 [SHA256SUMS.txt](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/SHA256SUMS.txt) 核对文件完整性。签名证书的名称为 `K-02-b`，仅用于这一测试版。首次体验不需要账号、饼干或通知权限。
+在 [v0.1.0-preview.1](https://github.com/K-02-b/bodao/releases/tag/v0.1.0-preview.1) 中下载 [Bodao-Android.apk](https://github.com/K-02-b/bodao/raw/refs/tags/v0.1.0-preview.1/downloads/Bodao-Android.apk)。可用 `sha256sum Bodao-Android.apk` 和同一版本的 [SHA256SUMS.txt](https://github.com/K-02-b/bodao/raw/refs/tags/v0.1.0-preview.1/downloads/SHA256SUMS.txt) 核对文件完整性。签名证书的名称为 `K-02-b`，仅用于这一测试版。首次体验不需要账号、饼干或通知权限。
 
 如果只想验证通知，打开「我的 → 消息提醒 → Android 系统通知」，允许通知后点「发送本机测试通知」。这一步不需要订阅，也不会访问原站。若系统未显示，先确认应用通知和「订阅更新渠道」均已打开。测试通知能显示但某条串没有提醒时，检查是否打开自动检查、当前范围是否包含该串，以及是否处于离线阅读模式。查新只处理真实串，首次建立查新进度可能不会收到历史提醒。
 
