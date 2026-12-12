@@ -101,8 +101,7 @@ function renderRun(run, index) {
   ].join('');
   return `<section class="run" ${index ? 'hidden' : ''}>
     <p class="total">API ${run.api}　·　${run.passed} 项全部通过</p>
-    ${note ? '<p class="stepNote">' + note + '</p>' : ''}
-    ${reports}
+    ${note ? '<p class="stepNote">' + note + '</p>' : ''}${reports}
   </section>`;
 }
 
