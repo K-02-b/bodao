@@ -10,15 +10,15 @@
   <img src="android/screenshots/reminders.png" width="30%" alt="自定义检查间隔、订阅范围和 Android 通知渠道">
 </p>
 
-[快速试用](#从第-186-楼开始) · [饼干与登录](#饼干登录和发言) · [消息提醒](#消息提醒) · [兼容性](#android-兼容性) · [构建与测试](#在本机构建)
+[下载 Android 预发布版](https://github.com/K-02-b/bodao/releases/tag/v0.1.0-preview.1) · [快速试用](#从第-186-楼开始) · [饼干与登录](#饼干登录和发言) · [消息提醒](#消息提醒) · [兼容性](#android-兼容性) · [构建与测试](#在本机构建)
 
 原生 Android 应用位于 [android/](android/)。网页原型位于 [src/](src/)，只读服务由 [server.py](server.py) 提供。两者的数据分别保存在本机。本项目与原站及参考客户端无隶属关系。
 
-完整交付包中的 `design.html` 包含 11 个网页交互界面、6 张 Android 10 手机截图、4 张 Android 12L 宽屏截图和各系统的验证记录。`preview/bodao-offline.html` 可在浏览器离线试用。从 Git 克隆后可按下方说明构建和生成这些文件。APK 另行提供，包名为 `app.bodao.mobile`，采用本次构建专用的测试签名。
+预发布版中的 [design.html](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/design.html) 包含 11 个网页交互界面、6 张 Android 10 手机截图、4 张 Android 12L 宽屏截图和各系统的验证记录。下载 [bodao-offline.html](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/bodao-offline.html) 可以在浏览器离线试用。两份 HTML 也包含在 [bodao-source.zip](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/bodao-source.zip) 中。从 Git 克隆后可按下方说明构建和生成这些文件。APK 另行提供，包名为 `app.bodao.mobile`，采用本次构建专用的测试签名。
 
 ## 先在 Android 10 及以上设备试用
 
-下载 `Bodao-Android.apk`。可用 `sha256sum Bodao-Android.apk` 和同一版本的 `SHA256SUMS.txt` 核对文件完整性。签名证书的名称为 `K-02-b`，仅用于这一测试版。首次体验不需要账号、饼干或通知权限。
+在 [v0.1.0-preview.1](https://github.com/K-02-b/bodao/releases/tag/v0.1.0-preview.1) 中下载 [Bodao-Android.apk](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/Bodao-Android.apk)。可用 `sha256sum Bodao-Android.apk` 和同一版本的 [SHA256SUMS.txt](https://github.com/K-02-b/bodao/releases/download/v0.1.0-preview.1/SHA256SUMS.txt) 核对文件完整性。签名证书的名称为 `K-02-b`，仅用于这一测试版。首次体验不需要账号、饼干或通知权限。
 
 如果只想验证通知，打开「我的 → 消息提醒 → Android 系统通知」，允许通知后点「发送本机测试通知」。这一步不需要订阅，也不会访问原站。若系统未显示，先确认应用通知和「订阅更新渠道」均已打开。测试通知能显示但某条串没有提醒时，检查是否打开自动检查、当前范围是否包含该串，以及是否处于离线阅读模式。查新只处理真实串，首次建立查新进度可能不会收到历史提醒。
 
@@ -158,7 +158,7 @@ npm run design
 
 测试用 APK 仅用于隔离模拟器。脚本会安装应用和同签名测试包、调整指定模拟器的通知权限，并写入虚构数据。不要在日常设备上运行。测试会验证平台返回键、系统通知渠道、密钥库、查新范围、调度、首条未读、阅读位置、草稿和单串文件。可用 `NOTIFICATIONS=grant` 或 `NOTIFICATIONS=deny` 单独验证一种通知权限状态。另外可以传入 `RECREATE=yes`，在进入读串和消息设置前先要求系统重建主界面，确认新的数据库连接能正常使用。可选 `GALLERY=yes` 会在模拟器内截取演示界面，保存到 `build/results/`。在软件模拟器上，系统截图接口可能暂时不可用。此时可用 `GALLERY=no` 跑完整功能验证，单独执行 `adb exec-out screencap -p > build/screen.png` 检查虚构界面。站点和登录数据的解析使用合成样本。
 
-输出包括 `release/Bodao-Android.apk`、`release/design.html`、`release/bodao-offline.html`、`release/bodao-source.zip`、`release/android-checks.json` 和 `release/SHA256SUMS.txt`。应用数据、测试密钥、SDK 和 QA 安装包均不在源码包内。
+输出包括 `release/Bodao-Android.apk`、`release/design.html`、`release/bodao-offline.html`、`release/bodao-source.zip`、`release/android-checks.json`、`release/LICENSE`、`release/NOTICE.txt` 和 `release/SHA256SUMS.txt`。应用数据、测试密钥、SDK 和 QA 安装包均不在源码包内。
 
 ## 代码分布与参考
 

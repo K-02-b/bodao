@@ -196,7 +196,21 @@ try {
     await hit('深色');
     assert.equal(await p.getAttribute('html', 'data-theme'), 'dark');
     await hit('获取应用');
-    assert.equal(await p.locator('.downloads a').count(), 4);
+    const links = p.locator('.downloads a');
+    assert.deepEqual(
+      await links.evaluateAll((nodes) =>
+        nodes.map((a) => [a.getAttribute('href'), a.hasAttribute('download')]),
+      ),
+      [
+        ['./Bodao-Android.apk', true],
+        ['./bodao-source.zip', true],
+        ['./bodao-offline.html', true],
+        ['./design.html', false],
+        ['https://github.com/K-02-b/bodao', false],
+      ],
+    );
+    assert.equal(await links.last().getAttribute('rel'), 'noopener noreferrer');
+    await overflow();
   });
   await check('reading, named bookmarks, precise offline transition and completion', async () => {
     await page();

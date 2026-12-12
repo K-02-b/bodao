@@ -68,7 +68,9 @@ with ZipFile(temporary, "r") as z:
     if bad:
         raise ValueError(f"File failed CRC validation: {bad}")
 temporary.replace(source)
-products = (apk, source, doc, offline, checks)
+license_file = out / "LICENSE"
+license_file.write_bytes(Path("LICENSE").read_bytes())
+products = (apk, source, doc, offline, checks, license_file, out / "NOTICE.txt")
 hashes = "".join(f"{digest(p)}  {p.name}\n" for p in products)
 (out / "SHA256SUMS.txt").write_text(hashes, encoding="utf-8")
 print("Source package includes", len(files), "files.")
