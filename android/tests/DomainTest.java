@@ -108,6 +108,19 @@ public final class DomainTest {
   }
 
   public static void main(String[] args) throws Exception {
+    ReadingTrail trail = new ReadingTrail();
+    ReadingTrail.Spot first = new ReadingTrail.Spot(186, 68612186L, 34, false);
+    trail.savePage(13, first);
+    ok(trail.page(13, false) == first, "round trip keeps precise scroll");
+    ok(trail.page(13, true) == null && trail.page(14, false) == null, "PO and other pages isolated");
+    trail.quote(first);
+    trail.quote(new ReadingTrail.Spot(188, 68612188L, 19, true));
+    ok(trail.quotes.pop().po && trail.quotes.pop().offset == 34, "nested references unwind in order");
+    for (int i = 1; i < 80; i++) {
+      trail.savePage(i, first);
+      trail.quote(first);
+    }
+    ok(trail.page(1, false) == null && trail.quotes.size() == 16, "bounded history");
     reminderBoundaries();
     JSONObject c =
         new JSONObject(

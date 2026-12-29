@@ -171,6 +171,7 @@ final class Options extends Kit {
         () -> {
           try {
             Vault.get(a).select(n);
+            a.boards.evictAll();
             a.changed(n < 0 ? "已切回匿名" : "已切换饼干");
           } catch (Exception e) {
             a.message("未能切换饼干");

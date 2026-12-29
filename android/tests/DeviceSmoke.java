@@ -277,12 +277,30 @@ public final class DeviceSmoke extends Instrumentation {
             });
         ok(until(() -> find(app.root, "被楼下的橘猫碰瓷了") != null), "demo board");
         capture("home");
+        runOnMainSync(() -> app.scroll.scrollTo(0, app.kit.dp(106)));
+        int feedY = app.scroll.getScrollY();
+        ok(feedY > 0 && click(app, "归档") && click(app, "逛岛")
+            && until(() -> app.scroll.getScrollY() == feedY), "board position after tab switch");
+        ok(click(app, "回复 被楼下的橘猫碰瓷了") && app.current() instanceof Compose
+            && "d1".equals(((Compose)app.current()).k), "board direct reply");
+        runOnMainSync(app::back);
+        ok(until(() -> app.scroll.getScrollY() == feedY), "cancel reply preserves board");
+        runOnMainSync(() -> app.scroll.scrollTo(0, 0));
         ok(click(app, "继续阅读 在海边开一家旧书店"), "continue reading button");
         ok(
             until(() -> app.current() instanceof BookView && ((BookView) app.current()).aligned),
             "reading page ready");
         BookView book = (BookView) app.current();
         ok(book.target == 186 && book.pin == 68612186L, "exact floor pin");
+        runOnMainSync(() -> app.scroll.scrollBy(0, 34));
+        ok(click(app, "下一页") && until(() -> book.aligned && book.target == 196), "turn to page 14");
+        ok(click(app, "上一页") && until(() -> book.aligned && book.target == 186 && book.offset == 34),
+            "page round trip restores exact floor and offset");
+        runOnMainSync(() -> app.scroll.scrollBy(0, -34));
+        ok(click(app, "引用回复") && app.current() instanceof Compose && ((Compose)app.current()).ref > 0,
+            "floor reply includes reference");
+        runOnMainSync(app::back);
+        ok(until(() -> book.aligned && book.target == 186), "reader returns after reply");
         runOnMainSync(() -> app.offline(true));
         ok(until(() -> book.aligned && find(app.root, "本机副本 ▾") != null), "offline reading");
         ok(book.target == 186 && book.pin == 68612186L, "pin after disconnect");

@@ -3,6 +3,7 @@ package app.bodao.mobile;
 import android.app.AlertDialog;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -24,6 +25,31 @@ final class BookView extends Kit implements Runnable {
   ScrollView list;
   TextView indicator;
   boolean aligned;
+  final ReadingTrail trail = new ReadingTrail();
+
+  ReadingTrail.Spot spot() {
+    identify();
+    return new ReadingTrail.Spot(target, pin, offset, poOnly);
+  }
+
+  void restore(ReadingTrail.Spot spot) {
+    poOnly = spot.po;
+    navigate(spot.floor, spot.no, spot.offset);
+  }
+
+  boolean returnFromQuote() {
+    if (trail.quotes.isEmpty()) return false;
+    restore(trail.quotes.pop());
+    return true;
+  }
+
+  void turn(Library.Topic t, int page, int next) {
+    if (next < 1 || next > t.pages) return;
+    if (aligned) trail.savePage(page, spot());
+    ReadingTrail.Spot prior = trail.page(next, poOnly);
+    if (prior != null) restore(prior);
+    else go(t.first(next), 0, true);
+  }
 
   BookView(MainActivity a, String key, int n, long no) {
     super(a);
@@ -53,11 +79,15 @@ final class BookView extends Kit implements Runnable {
   void go(int n, long no, boolean keepPo) {
     if (n < 1) return;
     if (!keepPo) poOnly = false;
+    navigate(n, no, 0);
+  }
+
+  void navigate(int n, long no, int dy) {
     a.leaving = null;
     target = n;
     pin = no;
     noticeVersion = 0;
-    offset = 0;
+    offset = dy;
     failure = "";
     a.stack.peek().y = 0;
     a.draw();
@@ -74,7 +104,7 @@ final class BookView extends Kit implements Runnable {
     target = first.n;
     pin = first.no;
     offset = Math.max(0, y - blocks.get(index).getTop());
-    if (indicator != null) indicator.setText(String.valueOf(target));
+    if (indicator != null) indicator.setText(target + " 楼 ▾");
     // Opening a stale or partial archive must not acknowledge unseen replies.
     if (firstUnread > 0 && list.getHeight() > 0) {
       int bottom = y + list.getHeight();
@@ -157,30 +187,42 @@ final class BookView extends Kit implements Runnable {
     choose("阅读来源", names.toArray(new String[0]), i -> handlers.get(i).run());
   }
 
-  void jump(Library.Topic t) {
-    choose(
-        "读到 " + target + " / " + t.total + " 楼",
-        new String[] {"跳到指定楼层", "跳到指定页", "回到首楼", "最新一楼", "本串书签"},
-        i -> {
-          if (i <= 1) {
-            int max = i == 0 ? t.total : t.pages;
-            ask(
-                i == 0 ? "跳转楼层" : "跳转页码",
-                "",
-                "1 至 " + max,
-                true,
-                x -> {
-                  int n = number(x);
-                  if (n < 1 || n > max) {
-                    a.message("超出范围");
-                    return;
-                  }
-                  go(i == 0 ? n : t.first(n), 0, false);
-                });
-          } else if (i == 2) go(1, 0, false);
-          else if (i == 3) go(t.total, 0, false);
-          else marks();
-        });
+  void jump(Library.Topic t, boolean pages) {
+    LinearLayout box = col();
+    AlertDialog dialog = sheet(target + "/" + t.total + " 楼 · " + t.page(target) + "/" + t.pages + " 页", box);
+    LinearLayout units = add(box, row());
+    pad(units, 16, 6);
+    EditText input = field(box, "", "", 9, true);
+    TextView floor = grow(units, button("楼层", null));
+    TextView page = grow(units, button("页码", null));
+    java.util.function.Consumer<Boolean> select = byPage -> {
+      page.setSelected(byPage);
+      surface(page, byPage ? soft : bg, 12);
+      surface(floor, byPage ? bg : soft, 12);
+      input.setText("");
+      input.setError(null);
+      input.setHint(byPage ? "输入页码，1 至 " + t.pages : "输入楼层，1 至 " + t.total);
+      input.setContentDescription(input.getHint());
+    };
+    action(page, () -> select.accept(true));
+    action(floor, () -> select.accept(false));
+    select.accept(pages);
+    Runnable submit = () -> {
+      int n = number(input.getText().toString());
+      int max = page.isSelected() ? t.pages : t.total;
+      if (n < 1 || n > max) { input.setError("请输入 1 至 " + max + " 的整数"); return; }
+      dialog.dismiss();
+      go(page.isSelected() ? t.first(n) : n, 0, false);
+    };
+    input.setOnEditorActionListener((v, code, event) -> { submit.run(); return true; });
+    primary(box, "跳转", submit);
+    LinearLayout shortcuts = add(box, row());
+    pad(shortcuts, 8, 0);
+    grow(shortcuts, button("首楼", () -> { dialog.dismiss(); go(1, 0, false); }));
+    grow(shortcuts, button("本串书签", () -> { dialog.dismiss(); marks(); }));
+    grow(shortcuts, button("最新一楼", () -> { dialog.dismiss(); go(t.total, 0, false); }));
+    dialog.show();
+    input.requestFocus();
   }
 
   void marks() {
@@ -226,15 +268,27 @@ final class BookView extends Kit implements Runnable {
     if (prev == null
         || !net() && !prev.saved
         || lib.count("SELECT COUNT(*) FROM muted WHERE author=?", prev.author) > 0) {
-      a.message("本机没有可显示的引用");
+      if (prev == null && net() && k.startsWith("x"))
+        confirm("本机还没有这一楼", "No." + p.ref + " 的引用未缓存。", "在原站查看", () -> a.external("/Home/Forum/ref?id=" + p.ref));
+      else a.message("本机没有可显示的引用");
       return;
     }
-    new AlertDialog.Builder(a)
-        .setTitle(prev.author + " · " + prev.n + " 楼")
-        .setMessage(prev.body)
-        .setNegativeButton("关闭", null)
-        .setPositiveButton("跳到该楼", (d, b) -> go(prev.n, prev.no, false))
-        .show();
+    LinearLayout box = col();
+    AlertDialog dialog = sheet(prev.author + " · " + prev.n + " 楼", box);
+    note(box, "No." + prev.no + " · " + prev.stamp);
+    TextView content = add(box, text(prev.body, 16, ink, false));
+    pad(content, 17, 6);
+    content.setTextIsSelectable(true);
+    primary(box, "定位到这一楼", () -> {
+      dialog.dismiss();
+      trail.quote(spot());
+      go(prev.n, prev.no, false);
+    });
+    add(box, button(k.startsWith("i") ? "接回原串" : "引用回复", () -> {
+      dialog.dismiss();
+      a.compose(k, prev.no, null);
+    }));
+    dialog.show();
   }
 
   void postMenu(Library.Floor p) {
@@ -268,7 +322,8 @@ final class BookView extends Kit implements Runnable {
     grow(meta, limit(text(p.stamp, 11, muted, false), 1));
     TextView pos = text(p.n + " 楼", 12, muted, false);
     add(meta, pos);
-    action(pos, () -> jump(t));
+    pos.setMinHeight(dp(44));
+    action(pos, () -> jump(t, false));
     boolean marked =
         lib.count("SELECT COUNT(*) FROM marks WHERE k=? AND no=?", k, String.valueOf(p.no)) > 0;
     tool(
@@ -289,7 +344,7 @@ final class BookView extends Kit implements Runnable {
               && (net() || ref.saved)
               && lib.count("SELECT COUNT(*) FROM muted WHERE author=?", ref.author) == 0;
       TextView panel =
-          limit(text("» No." + p.ref + (known ? "\n" + ref.body : ""), 13, blue, false), 3);
+          limit(text("» No." + p.ref + (known ? "   查看 " + ref.n + " 楼 ›\n" + ref.body : "   查看引用 ›"), 13, blue, false), 3);
       pad(panel, 10, 9);
       surface(panel, soft, 9);
       action(panel, () -> quote(p));
@@ -321,7 +376,7 @@ final class BookView extends Kit implements Runnable {
     LinearLayout footer = row();
     TextView id = grow(footer, text("No." + p.no, 12, muted, false));
     action(id, () -> a.copy(">>No." + p.no));
-    add(footer, button("引用", () -> a.compose(k, p.no, null))).setTextSize(13);
+    add(footer, button(t.imported() ? "接回原串" : "引用回复", () -> a.compose(k, p.no, null))).setTextSize(13);
     tool(footer, R.drawable.ic_ellipsis, "楼层操作", muted, () -> postMenu(p));
     add(article, footer);
     blocks.add(article);
@@ -360,7 +415,7 @@ final class BookView extends Kit implements Runnable {
     add(caption, limit(text(t.title, 16, ink, true), 1));
     gap(caption, 4);
     add(caption, limit(text(t.board + " · No." + t.id, 11, muted, false), 1));
-    action(caption, () -> jump(t));
+    action(caption, () -> jump(t, false));
     if (!t.imported())
       tool(
           bar,
@@ -386,6 +441,14 @@ final class BookView extends Kit implements Runnable {
     source.setTextSize(12);
     add(filters, source);
     spacer(filters);
+    if (!trail.quotes.isEmpty()) {
+      TextView undo = button("↩ 回到 " + trail.quotes.peek().floor + " 楼", this::returnFromQuote);
+      undo.setTextSize(12);
+      pad(undo, 4, 2);
+      surface(undo, soft, 10);
+      add(filters, undo);
+      spacer(filters);
+    }
     Switch toggle = new Switch(a);
     toggle.setText("只看 PO  ");
     toggle.setTextColor(poOnly ? blue : muted);
@@ -393,7 +456,9 @@ final class BookView extends Kit implements Runnable {
     toggle.setChecked(poOnly);
     toggle.setOnCheckedChangeListener(
         (v, b) -> {
-          remember();
+          if (aligned) trail.savePage(page, spot());
+          ReadingTrail.Spot prior = trail.page(page, b);
+          if (prior != null && !b) { restore(prior); return; }
           poOnly = b;
           offset = 0;
           a.leaving = null;
@@ -466,7 +531,7 @@ final class BookView extends Kit implements Runnable {
           break;
         }
       final int anchor = where;
-      if (page < t.pages) add(a.body, button("下一页 ↓", () -> go(t.first(page + 1), 0, true)));
+      if (page < t.pages) add(a.body, button("下一页 ↓", () -> turn(t, page, page + 1)));
       else note(a.body, "已读到最后一楼");
       View room = new View(a);
       add(
@@ -501,39 +566,41 @@ final class BookView extends Kit implements Runnable {
     }
     divider(a.foot);
     LinearLayout foot = row();
-    pad(foot, 7, 5);
+    pad(foot, 6, 4);
     TextView reply =
         grow(
             foot,
-            button(t.imported() ? "接回原串" : net() ? "写回复…" : "写草稿…", () -> a.compose(k, 0, null)));
-    reply.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-    reply.setTextColor(muted);
-    surface(reply, panel, 21);
+            button(t.imported() ? "接回原串" : live && !net() ? "写草稿" : "写回复", () -> a.compose(k, 0, null)));
+    reply.setTextColor(WHITE);
+    surface(reply, accent, 21);
+    pad(reply, 3, 4);
     tool(foot, R.drawable.ic_search, "串内搜索", () -> a.openPage(() -> a.catalog.search(k, !net())));
-    indicator = text(String.valueOf(target), 13, blue, true);
-    pad(indicator, 3, 6);
-    action(indicator, () -> jump(t));
-    add(foot, indicator);
-    int displayTotal = !net() && !live ? lib.saved(k) : t.total;
-    TextView all = text("/" + displayTotal, 12, muted, false);
-    action(all, () -> jump(t));
-    add(foot, all);
-    tool(
+    indicator = button(target + " 楼 ▾", () -> jump(t, false));
+    indicator.setTextSize(13);
+    pad(indicator, 3, 2);
+    grow(foot, indicator);
+    ImageView prev = tool(
         foot,
         R.drawable.ic_chevronleft,
         "上一页",
         page <= 1 ? muted : ink,
-        () -> {
-          if (page > 1) go(t.first(page - 1), 0, true);
-        });
-    tool(
+        () -> turn(t, page, page - 1));
+    prev.setEnabled(page > 1);
+    if (!prev.isEnabled()) prev.setAlpha(.35f);
+    TextView number = button(page + "/" + t.pages + " 页", () -> jump(t, true));
+    number.setTextSize(13);
+    pad(number, 2, 2);
+    number.setTextColor(ink);
+    surface(number, panel, 10);
+    grow(foot, number);
+    ImageView next = tool(
         foot,
         R.drawable.ic_chevronright,
         "下一页",
         page >= t.pages ? muted : ink,
-        () -> {
-          if (page < t.pages) go(t.first(page + 1), 0, true);
-        });
+        () -> turn(t, page, page + 1));
+    next.setEnabled(page < t.pages);
+    if (!next.isEnabled()) next.setAlpha(.35f);
     add(a.foot, foot, FULL, 58);
   }
 }

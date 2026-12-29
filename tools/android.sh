@@ -6,13 +6,22 @@ mkdir -p build release
 B=sdk/android-15
 A=sdk/android-37.0/android.jar
 D="$(mktemp -d build/apk.XXXXXX)"
+manifest=android/AndroidManifest.xml
+output=Bodao-Android.apk
+extra=()
+if [[ ${PREVIEW:-no} == yes ]]; then
+    manifest="$D/AndroidManifest.xml"
+    sed 's/android:label="泊岛"/android:label="泊岛试用"/' android/AndroidManifest.xml > "$manifest"
+    extra=(--rename-manifest-package app.bodao.mobile.preview)
+    output=Bodao-Preview.apk
+fi
 mkdir -p "$D"/{classes,gen,dex,assets}
 mkdir -p "$D/assets/media"
 cp public/media/*.jpg "$D/assets/media/"
 node tools/seed.mjs "$D/assets/demo.json"
 if [ -f public/NOTICE.txt ]; then cp public/NOTICE.txt "$D/assets/NOTICE.txt"; fi
 "$B/aapt2" compile --dir android/res -o "$D/res.zip"
-"$B/aapt2" link -I "$A" --manifest android/AndroidManifest.xml \
+"$B/aapt2" link -I "$A" --manifest "$manifest" "${extra[@]}" \
     --min-sdk-version 26 --target-sdk-version 37 --version-code 1 --version-name 0.1.0 \
     -A "$D/assets" --java "$D/gen" -o "$D/base.apk" "$D/res.zip"
 mapfile -t sources < <(find android/src "$D/gen" -name '*.java' | sort)
@@ -37,5 +46,5 @@ export BODAO_STORE_PASS="$(cat sdk/test.pass)"
 unset BODAO_STORE_PASS
 "$B/apksigner" verify --verbose "$D/Bodao-Android.apk"
 "$B/zipalign" -c 4 "$D/Bodao-Android.apk"
-cp "$D/Bodao-Android.apk" release/
-sha256sum release/Bodao-Android.apk
+cp "$D/Bodao-Android.apk" "release/$output"
+sha256sum "release/$output"

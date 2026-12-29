@@ -836,23 +836,20 @@ footer .iconBtn {
   color: var(--amber);
 }
 footer {
-  height: 36px;
+  height: 44px;
   color: var(--sub);
-  gap: 17px;
+  gap: 5px;
   margin-top: 3px;
 }
 footer button {
   font-size: 12.5px;
-  min-height: 34px;
+  min-height: 44px;
+  min-width: 44px;
   position: relative;
   white-space: nowrap;
   gap: 5px;
 }
-footer button:after {
-  content: '';
-  position: absolute;
-  inset: 0 -5px;
-}
+.quickReply { color: var(--blue); padding: 0 5px; }
 footer svg {
   width: 16px;
   height: 16px;
@@ -1289,19 +1286,20 @@ mark {
 }
 .readerFilters {
   display: flex;
-  gap: 12px;
+  gap: 5px;
   align-items: center;
   padding: 0 var(--pad) 4px;
   border-bottom: var(--rule);
   flex: none;
 }
 .readerFilters button {
-  min-height: 35px;
+  min-height: 42px;
   gap: 6px;
   font-size: 12.5px;
   color: var(--sub);
   font-weight: 520;
 }
+.readerFilters .quoteReturn { color: var(--blue); margin-right: auto; font-weight: 650; }
 .readerFilters .statusMuted {
   color: var(--amber);
 }
@@ -1365,7 +1363,7 @@ mark {
 .postMeta {
   gap: 8px;
   color: var(--grey);
-  height: 30px;
+  height: 42px;
   min-width: 0;
 }
 .postMeta b {
@@ -1391,12 +1389,14 @@ mark {
 }
 .postMeta .iconBtn {
   margin: 0 -8px 0 -4px;
-  width: 32px;
-  height: 35px;
+  width: 44px;
+  height: 44px;
   color: var(--grey);
 }
 .postMeta button {
   white-space: nowrap;
+  min-height: 44px;
+  min-width: 44px;
 }
 .post h2 {
   font-size: 17px;
@@ -1491,32 +1491,35 @@ mark {
 .readerFoot {
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 7px 11px 6px 16px;
+  gap: 0;
+  padding: 7px 5px 6px 10px;
   min-height: 60px;
   flex: none;
   box-shadow: 0 -4px 15px #19264706;
 }
 .readerFoot .iconBtn {
-  width: 32px;
+  width: 44px;
 }
+.readerFoot button { min-height: 44px; white-space: nowrap; }
+.readerFoot .pageJump { min-width: 54px; font-size: 13px; font-weight: 600; background: var(--soft); border-radius: 12px; }
 .readerFoot .replyBox {
-  color: var(--grey);
+  color: white;
   font-size: 13.5px;
   flex: 1;
-  justify-content: flex-start;
-  padding: 10px 12px;
+  justify-content: center;
+  padding: 6px;
   gap: 7px;
-  background: var(--soft);
+  background: var(--accent);
   border-radius: 30px;
-  margin-right: 5px;
+  margin-right: 0;
 }
 .pageNum {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
+  color: var(--blue);
   font-size: 14px;
-  padding: 8px 4px;
+  padding: 8px 2px;
 }
 .pageNum span {
   color: var(--grey);
@@ -2198,7 +2201,7 @@ mark {
     gap: 0;
   }
   .readerFoot .iconBtn {
-    width: 30px;
+    width: 44px;
   }
   .entryMain {
     gap: 9px;
@@ -2227,7 +2230,7 @@ mark {
     font-size: 11px;
   }
   .readerFoot .replyBox {
-    padding: 10px;
+    padding: 2px;
     white-space: nowrap;
   }
   .copy strong {
@@ -2237,7 +2240,7 @@ mark {
     font-size: 14px;
   }
   footer {
-    gap: 13px;
+    gap: 2px;
   }
   .searchOpts .pick {
     width: 70%;

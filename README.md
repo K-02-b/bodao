@@ -1,5 +1,15 @@
 # 泊岛
 
+## 本地交互试用版
+
+此分支沿用上游 0.1.0 的版本号。下文的预发布链接、兼容性表、截图和签名摘要均属于原版。新构建请以实际 APK 和相应的设备测试日志为准。
+
+- 首页点底栏「选版」或右上版块网格，直接进入指定版块。顶部保留横滑版块栏。选版或去归档再回来，列表保持原位置。点卡片读串，长按打开菜单，点回复数直接写回复。
+- 阅读页点楼层或页码打开相应的数字输入。试从 186 楼往下滑一点，翻到下一页再回来。应恢复 186 楼和滑动偏移。点 187 楼的引用可预览，定位后用返回键或「回到 186 楼」回到原位置。
+- 参考[霞岛交互引导](https://github.com/orzogc/xdnmb/blob/2467f43/lib/app/widgets/guide.dart)的选版、点页码和长按操作，以及[引用预览](https://github.com/orzogc/xdnmb/blob/2467f43/lib/app/widgets/reference.dart)。楼层和页码独立，保留原有跨源续读、离线归档和书签。
+- 按下文准备依赖后，执行 `PREVIEW=yes npm run build:android` 生成 `release/Bodao-Preview.apk`（泊岛试用，`app.bodao.mobile.preview`），可与旧版并存，数据和账号独立。`npm run build:android` 仍生成原包名。自行签名无法覆盖旧版，请勿为了试用而卸载旧版。
+- 对隔离的全新离线模拟器设置 `ANDROID_SERIAL`，先运行 `PREVIEW=yes bash tools/device-test.sh`，再运行 `PREVIEW=yes bash tools/check-device.sh`。并存包的记录单独写入 `build/preview-results/`。默认包的验证方式见下文。
+
 **Android 10 及以上的匿名版客户端**　·　0.1.0 测试版　·　[AGPL-3.0](LICENSE)
 
 在线逛版和本机归档共用楼层进度。地铁里断网，打开已保存的一页就能接着看。恢复联网后，补齐缺页和新回复。支持文字发串、回复、长串阅读、按串提醒，以及 [nmb-reader](https://github.com/K-02-b/nmb-reader) 和 [nmb-exporter](https://github.com/K-02-b/nmb-exporter) 的单串 JSON。

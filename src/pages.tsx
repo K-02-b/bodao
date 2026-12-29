@@ -135,23 +135,28 @@ export function Source() {
 }
 export function Boards() {
   const u = useUI(),
-    { s } = useRun();
+    { s, online } = useRun();
   return (
     <div>
-      {(['demo', 'live'] as const).map((o) => (
+      <Row icon={<CloudOff />} label="离线阅读" hint="暂停联网，只看已存内容" go={() => { offline(true); u.close(); }} />
+      {(portable ? ['demo'] as const : ['live', 'demo'] as const).map((o) => (
         <section className="block" key={o}>
-          <h3>{o === 'demo' ? '体验区' : 'X 岛公开版块'}</h3>
+          <h3>{o === 'demo' ? '体验区 · 虚构示例' : 'X 岛在线 · 公开版块'}</h3>
           <div className="choices">
             {(o === 'demo' ? demoBoards : boards).map((b) => (
               <button
                 key={b}
-                className={s.origin === o && s.board === b ? 'chosen' : ''}
+                className={online && s.origin === o && s.board === b ? 'chosen' : ''}
                 disabled={portable && o === 'live'}
                 onClick={() => {
                   if (!peek().physical) return u.tip('暂时没有网络');
-                  offline(false);
-                  edit({ origin: o, board: b });
-                  u.go({ name: 'home' });
+                  const enter = () => {
+                    offline(false);
+                    edit({ origin: o, board: b });
+                    u.go({ name: 'home' });
+                  };
+                  if (peek().sim) u.show('恢复联网？', <Row label="恢复并进入" hint="退出离线阅读后，已开启的查新也会恢复。" icon={<Globe2 />} go={enter} />);
+                  else enter();
                 }}
               >
                 {b}
@@ -160,6 +165,7 @@ export function Boards() {
           </div>
         </section>
       ))}
+      {portable && <p className="note">离线版只含虚构示例和本机内容。安卓版可直连 X 岛。</p>}
     </div>
   );
 }
@@ -258,9 +264,9 @@ export function ThreadCell({ t, rank }: { t: Thread; rank?: number }) {
           No.{t.id}
         </button>
         <div className="grow" />
-        <button onClick={() => u.open(k)} aria-label="查看回复">
+        <button className="quickReply" onClick={() => t.origin === 'import' ? u.open(k) : u.go({name:'compose',key:k})}>
           <MessageCircle />
-          {Math.max(0, t.total - 1) + (s.replies[k]?.length || 0)}
+          {t.origin === 'import' ? '读串' : (Math.max(0, t.total - 1) + (s.replies[k]?.length || 0)) + ' 回复'}
         </button>
         <button
           aria-label={following ? '取消订阅' : '订阅'}

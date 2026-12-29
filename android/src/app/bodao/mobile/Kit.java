@@ -20,6 +20,7 @@ import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import java.io.InputStream;
@@ -348,6 +349,23 @@ class Kit {
         .show();
   }
 
+  AlertDialog sheet(String title, LinearLayout content) {
+    ScrollView scroll = new ScrollView(a);
+    scroll.setBackgroundColor(bg);
+    LinearLayout box = col();
+    scroll.addView(box);
+    AlertDialog dialog = new AlertDialog.Builder(a).setView(scroll).create();
+    LinearLayout header = add(box, row());
+    pad(header, 16, 6);
+    grow(header, limit(text(title, 17, ink, true), 2));
+    add(header, button("关闭", dialog::dismiss));
+    divider(box);
+    add(box, content);
+    gap(box, 12);
+    dialog.getWindow().setGravity(Gravity.BOTTOM);
+    return dialog;
+  }
+
   void confirm(String title, String message, String yes, Runnable callback) {
     new AlertDialog.Builder(a)
         .setTitle(title)
@@ -401,7 +419,8 @@ class Kit {
       R.drawable.ic_archive,
       R.drawable.ic_userround
     };
-    String[] names = {"逛岛", "追更", "发串", "归档", "我的"};
+    boolean home = a.rootTab == 0;
+    String[] names = {home ? "选版 ▾" : "逛岛", "追更", "发串", "归档", "我的"};
     for (int i = 0; i < 5; i++) {
       final int n = i;
       int color = n == a.rootTab ? blue : muted;
@@ -424,7 +443,9 @@ class Kit {
       action(
           entry,
           () -> {
-            if (n == 2) a.compose(null, 0, null);
+            if (n == 0 && home) a.catalog.boards();
+            else if (n == 2) a.compose(null, 0, null);
+            else if (n == a.rootTab) a.scroll.smoothScrollTo(0, 0);
             else a.root(n);
           });
       grow(nav, entry);

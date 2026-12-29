@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import React, { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { book, firstUnread, liveNo, native, shown } from './model';
-import { ArchivePage, Downloads, Find, Follows, Home, Inbox, Profile, Source, Tabs } from './pages';
+import { ArchivePage, Boards, Downloads, Find, Follows, Home, Inbox, Profile, Source, Tabs } from './pages';
 import { Compose, Reader } from './reading';
 import {
   ask,
@@ -59,6 +59,9 @@ export type Route = {
   ref?: number;
   from?: string;
   facet?: string;
+  returnFloor?: number;
+  local?: boolean;
+  reader?: { n: number; no?: number; offset: number; po: boolean; local: boolean };
 };
 type Dialog = { title: string; body: ReactNode; tall?: boolean };
 type Context = {
@@ -265,7 +268,7 @@ export function SourceBtn() {
   return (
     <button className={'sourceBtn ' + (!online ? 'off' : '')} onClick={() => u.show('浏览来源', <Source />)}>
       <i />
-      {online ? (s.origin === 'demo' ? '体验区' : 'X 岛') : '离线'}
+      {online ? (s.origin === 'demo' ? '体验区' : 'X 岛在线') : '本机'}
       <ChevronDown size={13} />
     </button>
   );
@@ -277,7 +280,7 @@ function Nav({ name }: { name: string }) {
     <nav className="tabbar">
       {(
         [
-          ['home', Compass, '逛岛'],
+          ['home', Compass, name === 'home' ? '选版 ▾' : '逛岛'],
           ['follow', Radio, '追更'],
           ['compose', Plus, '发串'],
           ['archive', Archive, '归档'],
@@ -286,7 +289,7 @@ function Nav({ name }: { name: string }) {
       ).map(([key, Icon, label]) => (
         <button
           key={key}
-          onClick={() => u.go({ name: key })}
+          onClick={() => key === 'home' && name === key ? u.show('选择版块', <Boards />, true) : u.go({ name: key })}
           aria-label={label}
           className={key === 'compose' ? 'plus' : key === name ? 'current' : ''}
         >
@@ -362,6 +365,22 @@ export function Device({ first, screen }: { first: Route; screen: number }) {
   };
   const ref = useRef(context);
   ref.current = context;
+  // One browser history entry while inside the app. At home Back exits normally.
+  const nested = !!dialog || hist.length > 1 || r.name !== 'home';
+  useEffect(() => {
+    if (screen !== 0 || native) return;
+    const onBack = () => {
+      if (!nested) return;
+      ref.current.back();
+      if (dialog ? hist.length > 1 || r.name !== 'home' : hist.length > 2 || (hist.length === 2 && hist[0].name !== 'home')) {
+        history.pushState({ bodao: true }, '');
+      }
+    };
+    if (nested && !history.state?.bodao) history.pushState({ bodao: true }, '');
+    else if (!nested && history.state?.bodao) history.back();
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, [screen, nested, dialog, hist]);
   const prevFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

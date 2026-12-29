@@ -43,6 +43,8 @@ public final class MainActivity extends Activity {
   final Handler handler = new Handler(Looper.getMainLooper());
   final LruCache<String, Bitmap> pics = new LruCache<>(5);
   final ArrayDeque<Page> stack = new ArrayDeque<>();
+  // Store only page data and scroll offsets. Never retain the old view hierarchy.
+  final LruCache<String, Page> boards = new LruCache<>(24);
   final AtomicBoolean applying = new AtomicBoolean();
   final AtomicBoolean testing = new AtomicBoolean();
   private ConnectivityManager network;
@@ -213,6 +215,7 @@ public final class MainActivity extends Activity {
           if (ready) {
             Runnable view = current();
             if (view instanceof BookView) ((BookView) view).networkChanged();
+            else if (view instanceof Catalog.Board) root(0);
             else redraw();
           }
         });
@@ -224,6 +227,7 @@ public final class MainActivity extends Activity {
     configure();
     Runnable view = current();
     if (view instanceof BookView) ((BookView) view).networkChanged();
+    else if (view instanceof Catalog.Board) root(0);
     else redraw();
   }
 
@@ -278,7 +282,13 @@ public final class MainActivity extends Activity {
     rootTab = n;
     switch (n) {
       case 0:
-        stack.push(new Page(new Catalog.Board(this)));
+        String place = origin + ":" + (online() ? board : "offline");
+        Page page = boards.get(place);
+        if (page == null) {
+          page = new Page(new Catalog.Board(this));
+          boards.put(place, page);
+        }
+        stack.push(page);
         break;
       case 1:
         stack.push(new Page(options::follow));
@@ -341,6 +351,7 @@ public final class MainActivity extends Activity {
   }
 
   void back() {
+    if (current() instanceof BookView && ((BookView) current()).returnFromQuote()) return;
     if (stack.size() > 1) {
       remember();
       stack.pop();
@@ -399,9 +410,9 @@ public final class MainActivity extends Activity {
     pref.edit()
         .putString("board", name)
         .putString("origin", origin)
-        .putBoolean("offline", false)
+        .putBoolean("offline", manualOffline && !real)
         .apply();
-    manualOffline = false;
+    if (real) manualOffline = false;
     configure();
     root(0);
   }

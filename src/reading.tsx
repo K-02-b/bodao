@@ -490,9 +490,9 @@ function MarkEditor({ t, p }: { t: Thread; p: Post }) {
     </div>
   );
 }
-function Jump({ t, n, go }: { t: Thread; n: number; go: (n: number) => void }) {
+function Jump({ t, n, go, byPage }: { t: Thread; n: number; go: (n: number) => void; byPage: boolean }) {
   const u = useUI(),
-    [unit, pick] = useState('楼层'),
+    [unit, pick] = useState(byPage ? '页码' : '楼层'),
     [val, v] = useState('');
   const limit = unit === '楼层' ? t.total : t.origin === 'live' ? t.pages || 1 : Math.ceil(t.total / 15);
   const to = (y: number) => {
@@ -532,7 +532,7 @@ function Jump({ t, n, go }: { t: Thread; n: number; go: (n: number) => void }) {
         <button className="soft" onClick={() => to(1)}>
           回到首楼
         </button>
-        <span className="note">当前 {n} 楼</span>
+        <button className="soft" onClick={() => u.show('本串书签', <Marks only={t.key} />)}>本串书签</button>
         <button className="soft" onClick={() => to(t.total)}>
           最新一楼
         </button>
@@ -563,8 +563,8 @@ function Quoted({ post, t, jump }: { post: Post; t: Thread; jump: (n: number) =>
       >
         定位到这一楼
       </button>
-      <button className="soft wide" onClick={() => u.open(t.key, post.no, post.n)}>
-        在新阅读页打开
+      <button className="soft wide" onClick={() => t.origin === 'import' ? relink(u, t) : u.go({ name: 'compose', key: t.key, ref: post.no })}>
+        {t.origin === 'import' ? '接回原串' : '引用回复'}
       </button>
     </div>
   );
@@ -600,29 +600,32 @@ function QuoteLink({ no, t, jump }: { no: number; t: Thread; jump: (n: number) =
         );
       }}
     >
-      <span>» No.{no}</span>
+      <span>» No.{no} {usable ? ` · 查看 ${p.n} 楼 ›` : ''}</span>
       <b>{usable ? p.body : '查看引用'}</b>
     </button>
   );
 }
+type Spot = NonNullable<UI['route']['reader']>;
+const readingPlaces = new WeakMap<UI['route'], Spot>();
 export function Reader() {
   const u = useUI(),
     { s, online, busy } = useRun();
+  const resume = useRef(readingPlaces.get(u.route)).current;
   const k = u.route.key!,
     live = liveNo(k) > 0,
-    [local, setLocal] = useState(false);
+    [local, setLocal] = useState(resume?.local ?? u.route.local ?? false);
   const t = view(k, local);
   const pos = s.position[k];
   const [target, move] = useState(
     () =>
-      u.route.n ||
+      resume?.n || u.route.n ||
       t?.posts.find((p) => p.no === u.route.no)?.n ||
       t?.posts.find((p) => p.no === pos?.no)?.n ||
       pos?.n ||
       1,
   );
   const [focus, at] = useState(target),
-    [po, only] = useState(false);
+    [po, only] = useState(resume?.po || false);
   const [error, setErr] = useState(''),
     [fetching, wait] = useState(false),
     [reload, refresh] = useState(0);
@@ -635,8 +638,14 @@ export function Reader() {
     timer = useRef(0),
     quiet = useRef(false),
     current = useRef(target);
-  const pin = useRef(u.route.no || (!u.route.n ? pos?.no : undefined)),
-    offset = useRef(u.route.no || u.route.n ? 0 : pos?.offset || 0);
+  const pin = useRef(resume?.no ?? (u.route.no || (!u.route.n ? pos?.no : undefined))),
+    offset = useRef(resume?.offset ?? (u.route.no || u.route.n ? 0 : pos?.offset || 0));
+  const places = useRef(new Map<number, Spot>());
+  function savePlace() {
+    const place = {n: current.current, no: pin.current, offset: offset.current, po, local};
+    readingPlaces.set(u.route, place);
+    return place;
+  }
   const page = live ? livePage(target) : Math.ceil(target / 15);
   const pages = live ? t?.pages || 1 : Math.ceil(count / 15);
   const needs = live && !t?.loaded?.includes(page);
@@ -665,6 +674,7 @@ export function Reader() {
     at(p.n);
     pin.current = p.no;
     offset.current = Math.max(0, Math.round(dy));
+    savePlace();
     if (u.screen !== 0 && !clicked) return;
     edit(
       (prev) => ({
@@ -764,12 +774,17 @@ export function Reader() {
         </div>
       </>
     );
-  const jump = () => u.show('快速跳转', <Jump t={t} n={focus} go={nav} />);
+  const jump = (byPage = false) => u.show(`${focus}/${count} 楼 · ${page}/${pages} 页`, <Jump t={t} n={focus} go={nav} byPage={byPage} />);
+  const quote = (n: number) => {
+    savePlace();
+    u.go({name:'reader', key:k, n, no:t.posts.find((p) => p.n === n)?.no, returnFloor:focus, local});
+  };
+  const reply = (ref?:number) => t.origin === 'import' ? relink(u,t) : u.go({name:'compose', key:k, ref});
   const postActions = (p: Post) =>
     u.show(
       '第 ' + p.n + ' 楼',
       <>
-        <Row icon={<Reply />} label="引用回复" go={() => u.go({ name: 'compose', key: k, ref: p.no })} />
+        <Row icon={<Reply />} label={t.origin === 'import' ? '接回原串' : '引用回复'} go={() => reply(p.no)} />
         <Row icon={<Bookmark />} label="命名书签" go={() => u.show('楼层书签', <MarkEditor t={t} p={p} />)} />
         <Row
           icon={<Copy />}
@@ -791,19 +806,28 @@ export function Reader() {
         />
       </>,
     );
-  const next = (delta: number) =>
-    nav(
-      live ? (page + delta <= 1 ? 1 : 2 + (page + delta - 1) * 19) : (page + delta - 1) * 15 + 1,
-      false,
-      true,
-    );
+  const next = (delta: number) => {
+    const key = po ? -page : page;
+    if (loc && !needs) {
+      places.current.delete(key);
+      places.current.set(key, savePlace());
+      if (places.current.size > 32) places.current.delete(places.current.keys().next().value!);
+    }
+    const to = page + delta;
+    const prev = places.current.get(po ? -to : to);
+    nav(prev?.n ?? (to <= 1 ? 1 : live ? 2 + (to - 1) * 19 : 1 + (to - 1) * 15), false, true);
+    if (prev) {
+      pin.current = prev.no;
+      offset.current = prev.offset;
+    }
+  };
   const firstLocal = live ? here?.loaded?.[0] || 1 : 1;
   const endIsMissing = !net && (needs || target > count);
   return (
     <>
       <header className="bar readHeader">
         {back}
-        <button className="readCaption grow" onClick={jump}>
+        <button className="readCaption grow" onClick={() => jump()}>
           <b>{t.title}</b>
           <small>
             {t.board} · No.{t.id}
@@ -843,14 +867,17 @@ export function Reader() {
           <ChevronDown size={13} />
         </button>
         <span className="grow" />
+        {u.route.returnFloor && <button className="quoteReturn" onClick={u.back}>↩ 回到 {u.route.returnFloor} 楼</button>}
         <button
           className={'poButton ' + (po ? 'blue' : '')}
           aria-pressed={po}
           onClick={() => {
-            pin.current = undefined;
-            move(focus);
+            if (!po) places.current.set(page, savePlace());
+            const prior = po ? places.current.get(page) : undefined;
+            pin.current = prior?.no;
+            move(prior?.n || focus);
             only(!po);
-            offset.current = 0;
+            offset.current = prior?.offset || 0;
           }}
         >
           只看 PO <Switch checked={po} />
@@ -900,7 +927,7 @@ export function Reader() {
                     {p.po && <i>PO</i>}
                     <span>{p.time}</span>
                     <div className="grow" />
-                    <button onClick={jump}>{p.n} 楼</button>
+                    <button onClick={() => jump()}>{p.n} 楼</button>
                     <IconButton
                       label={marked ? '编辑书签' : '添加书签'}
                       className={marked ? 'blue' : ''}
@@ -910,7 +937,7 @@ export function Reader() {
                     </IconButton>
                   </div>
                   {p.n === 1 && !t.intro.startsWith(t.title) && <h2>{t.title}</h2>}
-                  {ref > 0 && <QuoteLink no={ref} t={t} jump={nav} />}
+                  {ref > 0 && <QuoteLink no={ref} t={t} jump={quote} />}
                   <div className="text" style={{ fontSize: s.font, lineHeight: s.line }}>
                     {ref ? p.body.replace(/>>\s*(?:No\.)?\d{4,12}/i, '').trim() : p.body}
                   </div>
@@ -927,9 +954,9 @@ export function Reader() {
                   <footer>
                     <button onClick={() => copyText('>>No.' + p.no, u.tip)}>No.{p.no}</button>
                     <div className="grow" />
-                    <button onClick={() => u.go({ name: 'compose', key: k, ref: p.no })}>
+                    <button className="quickReply" onClick={() => reply(p.no)}>
                       <Reply size={15} />
-                      引用
+                      {t.origin === 'import' ? '接回原串' : '引用回复'}
                     </button>
                     <IconButton label="楼层操作" onClick={() => postActions(p)}>
                       <Ellipsis size={18} />
@@ -961,21 +988,21 @@ export function Reader() {
         <i style={{ width: Math.min(100, (focus * 100) / count) + '%' }} />
       </div>
       <div className="readerFoot">
-        <button className="replyBox" onClick={() => u.go({ name: 'compose', key: k })}>
-          <PenLine size={16} />
-          {net ? '写回复…' : '写草稿…'}
+        <button className="replyBox" onClick={() => reply()}>
+          {t.origin === 'import' ? '接回原串' : net ? '写回复' : '写草稿'}
         </button>
         <IconButton label="串内搜索" onClick={() => u.go({ name: 'search', key: k })}>
           <Search size={20} />
         </IconButton>
-        <button className="pageNum" onClick={jump} aria-label="跳转楼层">
+        <button className="pageNum" onClick={() => jump()} aria-label="跳转楼层">
           <b>{focus}</b>
-          <span>/{Math.max(focus, count)}</span>
+          <span>/{Math.max(focus, count)} 楼</span>
           <ChevronDown size={12} />
         </button>
         <IconButton label="上一页" disabled={page <= 1} onClick={() => next(-1)}>
           <ChevronLeft size={20} />
         </IconButton>
+        <button className="pageJump" aria-label="跳转页码" onClick={() => jump(true)}>{page}/{pages} 页</button>
         <IconButton label="下一页" disabled={page >= pages} onClick={() => next(1)}>
           <ChevronRight size={20} />
         </IconButton>

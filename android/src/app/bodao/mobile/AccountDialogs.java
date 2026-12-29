@@ -120,6 +120,7 @@ final class AccountDialogs {
               () -> {
                 try {
                   vault.add(IslandData.cookie(value, false), label);
+                  app.boards.evictAll();
                   app.ui(
                       () -> {
                         d.dismiss();
@@ -150,6 +151,7 @@ final class AccountDialogs {
                         () -> {
                           try {
                             vault.delete(index);
+                            app.boards.evictAll();
                             app.changed("已从本机移除");
                           } catch (Exception e) {
                             app.message("未能移除，请重试");

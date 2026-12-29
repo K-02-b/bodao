@@ -29,19 +29,29 @@ ensure_apk() {
     fi
 }
 echo "Android API $api"
-fingerprint="$(sha256sum release/Bodao-Android.apk)"
-ensure_apk app.bodao.mobile release/Bodao-Android.apk
-ensure_apk app.bodao.mobile.tests build/QA.apk
+pkg=app.bodao.mobile
+apk=release/Bodao-Android.apk
+qa=build/QA.apk
+results=build/results
+if [[ ${PREVIEW:-no} == yes ]]; then
+    pkg+=.preview
+    apk=release/Bodao-Preview.apk
+    qa=build/QA-Preview.apk
+    results=build/preview-results
+fi
+fingerprint="$(sha256sum "$apk")"
+ensure_apk "$pkg" "$apk"
+ensure_apk "$pkg.tests" "$qa"
 for mode in "${modes[@]}"; do
-    dest="build/results/api-$api"
+    dest="$results/api-$api"
     if [[ "$mode" == deny ]]; then dest+="-denied"; fi
     mkdir -p "$dest"
     echo "$fingerprint" | tee "$dest/under-test.sha256"
     case "$mode" in
-        grant) adb shell pm grant app.bodao.mobile android.permission.POST_NOTIFICATIONS ;;
-        deny) adb shell pm revoke app.bodao.mobile android.permission.POST_NOTIFICATIONS ;;
+        grant) adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS ;;
+        deny) adb shell pm revoke "$pkg" android.permission.POST_NOTIFICATIONS ;;
     esac
-    adb shell am instrument -w -e gallery "${GALLERY:-no}" -e recreate "${RECREATE:-no}" app.bodao.mobile.tests/app.bodao.mobile.DeviceSmoke | tee "$dest/results.tmp"
+    adb shell am instrument -w -e gallery "${GALLERY:-no}" -e recreate "${RECREATE:-no}" "$pkg.tests/app.bodao.mobile.DeviceSmoke" | tee "$dest/results.tmp"
     grep -q 'INSTRUMENTATION_RESULT: result=PASS ' "$dest/results.tmp"
     if [[ "${RECREATE:-no}" == yes ]]; then
         grep -q "lifecycle=new activity and open database" "$dest/results.tmp"
@@ -56,6 +66,6 @@ for mode in "${modes[@]}"; do
     mv "$dest/under-test.sha256" "$dest/apk.sha256"
     if [[ "${GALLERY:-no}" == yes ]]; then
         mkdir -p "$dest/screens"
-        adb pull /sdcard/Android/data/app.bodao.mobile/files/screenshots/. "$dest/screens/"
+        adb pull "/sdcard/Android/data/$pkg/files/screenshots/." "$dest/screens/"
     fi
 done

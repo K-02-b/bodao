@@ -1,5 +1,6 @@
 package app.bodao.mobile;
 
+import android.app.AlertDialog;
 import android.database.Cursor;
 import android.net.Uri;
 import android.view.Gravity;
@@ -23,6 +24,45 @@ final class Catalog extends Kit {
     super(main);
   }
 
+  void boards() {
+    LinearLayout box = col();
+    AlertDialog dialog = sheet("选择版块", box);
+    cell(box, R.drawable.ic_archive, "离线阅读", "暂停联网，只看本机已存内容", () -> {
+      dialog.dismiss();
+      a.offline(true);
+    });
+    for (boolean real : new boolean[]{true, false}) {
+      heading(box, real ? "X 岛在线 · 手机直连" : "体验区 · 虚构示例，仅本机试发");
+      String[] names = real ? IslandData.BOARDS : lib.demoBoards;
+      for (int start = 0; start < names.length; start += 3) {
+        LinearLayout line = add(box, row());
+        pad(line, 9, 0);
+        for (int j = start; j < start + 3; j++) {
+          if (j >= names.length) { spacer(line); continue; }
+          String name = names[j];
+          boolean active = a.online() && a.isLive() == real && a.board.equals(name);
+          TextView item = grow(line, button(name, () -> {
+            if (!a.connected) { a.message("当前无网络，可先看本机归档"); return; }
+            dialog.dismiss();
+            if (active) a.scroll.smoothScrollTo(0, 0);
+            else if (a.manualOffline) {
+              confirm("恢复联网？", "退出离线阅读后，已开启的查新也会恢复。", "恢复并进入", () -> {
+                a.manualOffline = false;
+                a.switchBoard(real, name);
+              });
+            } else a.switchBoard(real, name);
+          }));
+          item.setTextColor(active ? blue : ink);
+          item.setTextSize(13);
+          pad(item, 2, 4);
+          surface(item, active ? soft : panel, 10);
+          margin(item, 4, 4);
+        }
+      }
+    }
+    dialog.show();
+  }
+
   void sources() {
     choose(
         "浏览来源",
@@ -36,7 +76,12 @@ final class Catalog extends Kit {
             a.message("当前没有网络，可先看本机副本");
             return;
           }
-          a.switchBoard(i == 1, i == 1 ? "综合版1" : "时间线");
+          if (a.manualOffline && i == 0) {
+            confirm("恢复联网？", "退出离线阅读后，已开启的查新也会恢复。", "恢复并进入", () -> {
+              a.manualOffline = false;
+              a.switchBoard(false, "时间线");
+            });
+          } else a.switchBoard(i == 1, i == 1 ? "综合版1" : "时间线");
         });
   }
 
@@ -156,7 +201,7 @@ final class Catalog extends Kit {
       action(brand, a.catalog::sources);
       gap(bar, 8);
       TextView mode =
-          button(!a.online() ? "离线 ▾" : a.isLive() ? "X 岛 ▾" : "体验区 ▾", a.catalog::sources);
+          button(!a.online() ? "本机 ▾" : a.isLive() ? "X 岛在线 ▾" : "体验区 ▾", a.catalog::sources);
       surface(mode, soft, 16);
       mode.setTextSize(12);
       mode.setMinHeight(0);
@@ -174,14 +219,19 @@ final class Catalog extends Kit {
           () -> a.openPage(a.options::inbox));
       if (a.online()) {
         String[] names = a.isLive() ? IslandData.BOARDS : lib.demoBoards;
+        LinearLayout switcher = add(a.head, row());
         tabs(
-            a.head,
+            grow(switcher, col()),
             names,
             a.board,
             name -> {
-              if (name.equals(a.board)) refresh(1);
+              if (name.equals(a.board)) {
+                if (a.scroll.getScrollY() > 0) a.scroll.smoothScrollTo(0, 0);
+                else refresh(page);
+              }
               else a.switchBoard(a.isLive(), name);
             });
+        tool(switcher, R.drawable.ic_layoutgrid, "全部版块", a.catalog::boards);
       }
       if (!a.online() || "时间线".equals(a.board) || a.isLive() && page == 1 && "综合版1".equals(a.board))
         a.catalog.banner();
@@ -232,7 +282,7 @@ final class Catalog extends Kit {
         a.catalog.card(t);
       }
       if (emitted == 0) note(a.body, "这里暂时没有内容，可以切换其他版块。");
-      if (list.size() > visible)
+      if (emitted > visible)
         add(
             a.body,
             button(
@@ -328,8 +378,8 @@ final class Catalog extends Kit {
       gap(hit, 12);
       add(hit, image(t.photo), 87, 82);
     }
-    action(hit, () -> a.read(t.k, 0, 0));
-    hit.setOnLongClickListener(
+    action(card, () -> a.read(t.k, 0, 0));
+    card.setOnLongClickListener(
         v -> {
           menu(t);
           return true;
@@ -339,8 +389,11 @@ final class Catalog extends Kit {
     LinearLayout controls = row();
     TextView no = grow(controls, text("No." + t.id, 12, muted, false));
     action(no, () -> a.copy("No." + t.id));
-    tool(controls, R.drawable.ic_messagecircle, "回复", muted, () -> a.read(t.k, 0, 0));
-    add(controls, text(String.valueOf(Math.max(0, t.total - 1)), 13, muted, false));
+    TextView replies = button(Math.max(0, t.total - 1) + " 回复", () -> a.compose(t.k, 0, null));
+    replies.setTextSize(13);
+    replies.setContentDescription(t.imported() ? "接回原串" : "回复 " + t.title);
+    pad(replies, 5, 4);
+    add(controls, replies);
     tool(
         controls,
         R.drawable.ic_star,
