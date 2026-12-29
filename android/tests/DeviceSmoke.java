@@ -109,7 +109,7 @@ public final class DeviceSmoke extends Instrumentation {
     runOnMainSync(
         () -> {
           if (app.isDestroyed() || app.isFinishing()) return;
-          View view = find(app.root, value, true);
+          View view = find(value.equals("归档") ? app.foot : app.root, value, true);
           if (view instanceof android.widget.CompoundButton) {
             android.widget.CompoundButton button = (android.widget.CompoundButton) view;
             boolean before = button.isChecked();
